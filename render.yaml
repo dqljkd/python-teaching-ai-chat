@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: python-teaching-ai-chat
+    runtime: python
+    plan: free
+    rootDir: .
+    buildCommand: "python -m pip install --upgrade pip"
+    startCommand: "python python_teaching_ai_server.py"
+    healthCheckPath: /healthz
+    envVars:
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_MODEL
+        value: gpt-4o-mini
+      - key: OPENAI_API_MODE
+        value: responses

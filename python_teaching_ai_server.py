@@ -53,6 +53,8 @@ class AppHandler(SimpleHTTPRequestHandler):
         return str(BASE_DIR / relative)
 
     def do_GET(self) -> None:
+        if self.path == "/healthz":
+            return self.end_json(HTTPStatus.OK, {"ok": True})
         if self.path in ("/", "/index.html"):
             self.path = "/python-teaching-ai-chat.html"
         return super().do_GET()
