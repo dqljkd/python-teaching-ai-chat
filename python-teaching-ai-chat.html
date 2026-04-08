@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PyPath AI 教学助手</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg-1: #f8f3eb;
+      --bg-2: #efe4d4;
+      --ink: #1f2937;
+      --muted: #6b7280;
+      --panel: rgba(255, 251, 245, 0.8);
+      --line: rgba(120, 113, 108, 0.18);
+      --accent: #c96f3b;
+      --accent-deep: #7c3f20;
+      --accent-soft: rgba(201, 111, 59, 0.14);
+      --success: #1f7a5c;
+      --font-display: "Avenir Next", "SF Pro Display", "PingFang SC", sans-serif;
+      --font-body: "IBM Plex Sans", "PingFang SC", "Helvetica Neue", sans-serif;
+      --font-code: "SFMono-Regular", "Consolas", "Liberation Mono", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      font-family: var(--font-body);
+      background:
+        radial-gradient(circle at top left, rgba(255, 251, 245, 0.95), transparent 34%),
+        radial-gradient(circle at 85% 15%, rgba(201, 111, 59, 0.10), transparent 28%),
+        linear-gradient(135deg, var(--bg-1), var(--bg-2));
+    }
+
+    .grain::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.06;
+      background-image:
+        linear-gradient(rgba(0, 0, 0, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 0, 0, 0.08) 1px, transparent 1px);
+      background-size: 18px 18px;
+      mask-image: radial-gradient(circle at center, black 55%, transparent 100%);
+    }
+
+    .glass {
+      background: var(--panel);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      box-shadow:
+        0 30px 60px rgba(120, 113, 108, 0.12),
+        inset 0 1px 0 rgba(255, 255, 255, 0.7);
+    }
+
+    .headline {
+      font-family: var(--font-display);
+      letter-spacing: -0.03em;
+    }
+
+    .message-bubble {
+      animation: fadeUp 320ms ease both;
+    }
+
+    .lesson-card[data-active="true"] {
+      border-color: rgba(201, 111, 59, 0.42);
+      background: rgba(255, 247, 237, 0.92);
+      transform: translateY(-1px);
+    }
+
+    .typing-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(124, 63, 32, 0.45);
+      animation: bounce 1s infinite ease-in-out;
+    }
+
+    .typing-dot:nth-child(2) {
+      animation-delay: 0.15s;
+    }
+
+    .typing-dot:nth-child(3) {
+      animation-delay: 0.3s;
+    }
+
+    textarea,
+    input,
+    select {
+      font-family: inherit;
+    }
+
+    textarea:focus,
+    input:focus,
+    select:focus {
+      outline: none;
+      box-shadow: 0 0 0 4px rgba(201, 111, 59, 0.12);
+      border-color: rgba(201, 111, 59, 0.5);
+    }
+
+    pre,
+    code {
+      font-family: var(--font-code);
+    }
+
+    .chat-scroll {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(124, 63, 32, 0.3) transparent;
+    }
+
+    .chat-scroll::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    .chat-scroll::-webkit-scrollbar-thumb {
+      background: rgba(124, 63, 32, 0.26);
+      border-radius: 999px;
+    }
+
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes bounce {
+      0%, 80%, 100% {
+        transform: translateY(0);
+        opacity: 0.5;
+      }
+      40% {
+        transform: translateY(-5px);
+        opacity: 1;
+      }
+    }
+  </style>
+</head>
+<body class="grain">
+  <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+    <div class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-[0.34em] text-stone-500">PyPath AI Tutor</p>
+        <h1 class="headline mt-3 text-4xl font-semibold text-stone-900 sm:text-5xl">Python 编程教学对话应用</h1>
+        <p class="mt-3 max-w-2xl text-sm leading-7 text-stone-600 sm:text-base">
+          面向初学者到进阶学习者的 Python 教学助手。支持章节式学习、练习任务、代码讲解，以及可选接入真实 AI 模型。
+        </p>
+      </div>
+      <div class="glass rounded-[24px] px-4 py-3 text-sm text-stone-600">
+        <div class="flex items-center gap-3">
+          <span class="inline-flex h-3 w-3 rounded-full bg-emerald-500"></span>
+          <span id="modeBadge">当前模式：站点代理优先</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
+      <aside class="space-y-6">
+        <section class="glass rounded-[28px] p-5">
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-[0.24em] text-stone-500">Chats</p>
+              <h2 class="headline mt-2 text-2xl font-semibold text-stone-900">会话历史</h2>
+            </div>
+            <button id="newChatButton" type="button" class="rounded-2xl bg-stone-900 px-3 py-2 text-sm font-semibold text-white transition hover:bg-stone-800">
+              新建
+            </button>
+          </div>
+          <div id="sessionList" class="mt-4 space-y-3"></div>
+        </section>
+
+        <section class="glass rounded-[28px] p-5">
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-[0.24em] text-stone-500">Learning Path</p>
+              <h2 class="headline mt-2 text-2xl font-semibold text-stone-900">课程路线</h2>
+            </div>
+            <span id="progressText" class="rounded-full bg-stone-900 px-3 py-1 text-xs font-semibold text-white">0 / 6</span>
+          </div>
+          <div class="mt-4 h-2 overflow-hidden rounded-full bg-stone-200">
+            <div id="progressBar" class="h-full rounded-full bg-[color:var(--accent)] transition-all duration-500" style="width: 0%"></div>
+          </div>
+          <div id="lessonList" class="mt-5 space-y-3"></div>
+        </section>
+
+        <section class="glass rounded-[28px] p-5">
+          <p class="text-xs font-semibold uppercase tracking-[0.24em] text-stone-500">Tutor Setup</p>
+          <h2 class="headline mt-2 text-2xl font-semibold text-stone-900">部署配置</h2>
+          <div class="mt-4 space-y-4">
+            <div>
+              <label for="studentLevel" class="mb-2 block text-sm font-medium text-stone-700">学习阶段</label>
+              <select id="studentLevel" class="w-full rounded-2xl border border-stone-200 bg-white/75 px-4 py-3 text-sm text-stone-900">
+                <option value="beginner">初学者</option>
+                <option value="intermediate">进阶</option>
+                <option value="advanced">高级</option>
+              </select>
+            </div>
+            <div>
+              <label for="learningGoal" class="mb-2 block text-sm font-medium text-stone-700">学习目标</label>
+              <input id="learningGoal" type="text" value="掌握 Python 基础语法并能独立写小项目" class="w-full rounded-2xl border border-stone-200 bg-white/75 px-4 py-3 text-sm text-stone-900" />
+            </div>
+            <div>
+              <label for="apiMode" class="mb-2 block text-sm font-medium text-stone-700">接口模式</label>
+              <select id="apiMode" class="w-full rounded-2xl border border-stone-200 bg-white/75 px-4 py-3 text-sm text-stone-900">
+                <option value="chat">Chat Completions</option>
+                <option value="responses">Responses API</option>
+              </select>
+            </div>
+            <div>
+              <label for="apiEndpoint" class="mb-2 block text-sm font-medium text-stone-700">直连 Endpoint</label>
+              <input id="apiEndpoint" type="text" value="https://api.openai.com/v1/chat/completions" class="w-full rounded-2xl border border-stone-200 bg-white/75 px-4 py-3 text-sm text-stone-900" />
+            </div>
+            <div>
+              <label for="apiModel" class="mb-2 block text-sm font-medium text-stone-700">模型名称</label>
+              <input id="apiModel" type="text" value="gpt-4o-mini" class="w-full rounded-2xl border border-stone-200 bg-white/75 px-4 py-3 text-sm text-stone-900" />
+            </div>
+            <div>
+              <label for="apiKey" class="mb-2 block text-sm font-medium text-stone-700">浏览器直连 Key（仅本地调试）</label>
+              <input id="apiKey" type="password" placeholder="公开部署时请留空，走服务器代理" class="w-full rounded-2xl border border-stone-200 bg-white/75 px-4 py-3 text-sm text-stone-900" />
+              <p class="mt-2 text-xs leading-5 text-stone-500">公开给老师访问时，推荐把 `OPENAI_API_KEY` 配在服务器环境变量中，由站点自己的 `/api/chat` 和 `/api/stream` 代理请求。</p>
+            </div>
+            <div>
+              <label for="systemPrompt" class="mb-2 block text-sm font-medium text-stone-700">系统提示词</label>
+              <textarea id="systemPrompt" rows="5" class="w-full resize-none rounded-2xl border border-stone-200 bg-white/75 px-4 py-3 text-sm leading-6 text-stone-900" placeholder="定义 AI 的教学风格和约束"></textarea>
+            </div>
+            <div class="flex items-center justify-between rounded-2xl border border-stone-200 bg-white/70 px-4 py-3">
+              <div>
+                <p class="text-sm font-medium text-stone-800">流式输出</p>
+                <p class="mt-1 text-xs text-stone-500">更像 ChatGPT，一边生成一边显示</p>
+              </div>
+              <input id="streamEnabled" type="checkbox" class="h-5 w-5 accent-[color:var(--accent)]" checked />
+            </div>
+            <div class="grid gap-3 sm:grid-cols-2">
+              <button id="saveSettingsButton" type="button" class="rounded-2xl bg-stone-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-stone-800">
+                保存设置
+              </button>
+              <button id="clearSettingsButton" type="button" class="rounded-2xl border border-stone-200 bg-white/80 px-4 py-3 text-sm font-semibold text-stone-700 transition hover:bg-stone-50">
+                清空密钥
+              </button>
+            </div>
+            <p id="settingsStatus" class="min-h-[20px] text-xs font-medium text-stone-500"></p>
+          </div>
+        </section>
+      </aside>
+
+      <section class="glass flex min-h-[820px] flex-col overflow-hidden rounded-[32px]">
+        <div class="border-b border-[color:var(--line)] px-5 py-5 sm:px-6">
+          <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-[0.28em] text-stone-500">Interactive Classroom</p>
+              <h2 id="chatTitle" class="headline mt-2 text-3xl font-semibold text-stone-900">对话式 Python 学习空间</h2>
+              <p id="chatSubtitle" class="mt-2 text-sm text-stone-500">保留教学上下文，支持连续追问、流式输出和多会话切换。</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button data-prompt="请用最简单的方式解释 Python 里的变量和数据类型。" class="quick-prompt rounded-full border border-stone-200 bg-white/85 px-4 py-2 text-sm font-medium text-stone-700 transition hover:border-[color:var(--accent)] hover:text-[color:var(--accent-deep)]">讲解变量</button>
+              <button data-prompt="给我一道适合初学者的 Python 条件判断练习题。" class="quick-prompt rounded-full border border-stone-200 bg-white/85 px-4 py-2 text-sm font-medium text-stone-700 transition hover:border-[color:var(--accent)] hover:text-[color:var(--accent-deep)]">条件练习</button>
+              <button data-prompt="请帮我设计一个用 Python 写的命令行小项目，并拆成步骤。" class="quick-prompt rounded-full border border-stone-200 bg-white/85 px-4 py-2 text-sm font-medium text-stone-700 transition hover:border-[color:var(--accent)] hover:text-[color:var(--accent-deep)]">项目拆解</button>
+            </div>
+          </div>
+          <div class="mt-4 flex flex-wrap gap-3">
+            <button id="regenerateButton" type="button" class="rounded-2xl border border-stone-200 bg-white px-4 py-2.5 text-sm font-semibold text-stone-700 transition hover:bg-stone-50">重新生成上一条回答</button>
+            <button id="stopButton" type="button" class="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-700 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50" disabled>停止生成</button>
+            <button id="exportChatButton" type="button" class="rounded-2xl border border-stone-200 bg-white px-4 py-2.5 text-sm font-semibold text-stone-700 transition hover:bg-stone-50">导出对话</button>
+          </div>
+        </div>
+
+        <div id="chatMessages" class="chat-scroll flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6"></div>
+
+        <div class="border-t border-[color:var(--line)] px-5 py-5 sm:px-6">
+          <div class="mb-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
+            <div class="rounded-[24px] border border-stone-200 bg-white/70 p-4">
+              <div class="flex items-center justify-between gap-4">
+                <div>
+                  <p class="text-sm font-semibold text-stone-800">练习草稿区</p>
+                  <p class="mt-1 text-xs leading-5 text-stone-500">把你的 Python 代码贴在这里，AI 会优先按教学方式讲解，而不是只给答案。</p>
+                </div>
+                <button id="analyzeCodeButton" type="button" class="rounded-2xl bg-[color:var(--accent)] px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90">
+                  分析代码
+                </button>
+              </div>
+              <textarea id="codeDraft" rows="8" class="mt-4 w-full resize-none rounded-2xl border border-stone-200 bg-stone-950 px-4 py-4 text-sm leading-6 text-stone-50" placeholder="例如：
+for i in range(5)
+    print(i)"></textarea>
+            </div>
+
+            <div class="rounded-[24px] border border-stone-200 bg-white/70 p-4">
+              <p class="text-sm font-semibold text-stone-800">本节目标</p>
+              <ul id="goalList" class="mt-3 space-y-2 text-sm leading-6 text-stone-600"></ul>
+              <button id="markLessonButton" type="button" class="mt-4 w-full rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm font-semibold text-stone-700 transition hover:bg-stone-50">
+                标记当前章节已掌握
+              </button>
+            </div>
+          </div>
+
+          <div class="rounded-[28px] border border-stone-200 bg-white/80 p-3">
+            <div class="flex flex-col gap-3">
+              <textarea id="chatInput" rows="4" class="w-full resize-none rounded-2xl border border-stone-200 bg-white px-4 py-4 text-sm leading-7 text-stone-900" placeholder="输入你的问题，例如：请像老师一样解释 while 循环，并给我两道从易到难的练习题。"></textarea>
+              <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <p class="text-xs leading-5 text-stone-500">教学风格会自动根据学习阶段、当前章节和你的代码草稿来调整。</p>
+                <div class="flex gap-3">
+                  <button id="resetChatButton" type="button" class="rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm font-semibold text-stone-700 transition hover:bg-stone-50">清空当前会话</button>
+                  <button id="sendButton" type="button" class="rounded-2xl bg-stone-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-stone-800">发送问题</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const LESSONS = [
+      {
+        id: "syntax",
+        title: "基础语法",
+        summary: "认识变量、输入输出、常见数据类型。",
+        goals: ["理解变量与赋值", "会使用 print 和 input", "认识字符串、整数、浮点数、布尔值"],
+        starter: "请从零开始，像老师一样讲解 Python 的变量、字符串和数字。"
+      },
+      {
+        id: "branch",
+        title: "条件判断",
+        summary: "学习 if、elif、else 和条件表达式。",
+        goals: ["能写简单判断逻辑", "理解缩进的重要性", "会比较数字与字符串"],
+        starter: "请讲解 Python 里的 if / elif / else，并给我一道入门练习。"
+      },
+      {
+        id: "loop",
+        title: "循环结构",
+        summary: "掌握 for、while 和 range 的使用。",
+        goals: ["会写计数循环", "理解 while 的停止条件", "能配合 break 和 continue"],
+        starter: "请讲解 Python 中 for 和 while 的区别，并给我示例代码。"
+      },
+      {
+        id: "function",
+        title: "函数封装",
+        summary: "通过 def 提高代码复用能力。",
+        goals: ["知道参数与返回值", "学会拆分逻辑", "能编写简单工具函数"],
+        starter: "请像老师一样讲解 Python 函数的参数和返回值。"
+      },
+      {
+        id: "collection",
+        title: "常用数据结构",
+        summary: "学习列表、字典、元组、集合。",
+        goals: ["会遍历列表", "能通过 key 访问字典", "理解不同结构的适用场景"],
+        starter: "请对比讲解 Python 里的列表和字典，并设计一个生活化例子。"
+      },
+      {
+        id: "project",
+        title: "综合小项目",
+        summary: "把语法、条件、循环和函数组合起来。",
+        goals: ["学会拆解需求", "能按步骤完成命令行小项目", "懂得如何调试和迭代"],
+        starter: "请设计一个适合初学者的 Python 小项目，并拆解成若干任务。"
+      }
+    ];
+
+    const STORAGE_KEYS = {
+      settings: "pythonTutorSettings",
+      progress: "pythonTutorProgress",
+      sessions: "pythonTutorSessions",
+      activeSessionId: "pythonTutorActiveSessionId"
+    };
+
+    const sessionList = document.getElementById("sessionList");
+    const lessonList = document.getElementById("lessonList");
+    const progressText = document.getElementById("progressText");
+    const progressBar = document.getElementById("progressBar");
+    const goalList = document.getElementById("goalList");
+    const chatMessages = document.getElementById("chatMessages");
+    const chatInput = document.getElementById("chatInput");
+    const codeDraft = document.getElementById("codeDraft");
+    const sendButton = document.getElementById("sendButton");
+    const analyzeCodeButton = document.getElementById("analyzeCodeButton");
+    const resetChatButton = document.getElementById("resetChatButton");
+    const saveSettingsButton = document.getElementById("saveSettingsButton");
+    const clearSettingsButton = document.getElementById("clearSettingsButton");
+    const settingsStatus = document.getElementById("settingsStatus");
+    const studentLevel = document.getElementById("studentLevel");
+    const learningGoal = document.getElementById("learningGoal");
+    const apiMode = document.getElementById("apiMode");
+    const apiEndpoint = document.getElementById("apiEndpoint");
+    const apiModel = document.getElementById("apiModel");
+    const apiKey = document.getElementById("apiKey");
+    const systemPrompt = document.getElementById("systemPrompt");
+    const streamEnabled = document.getElementById("streamEnabled");
+    const markLessonButton = document.getElementById("markLessonButton");
+    const modeBadge = document.getElementById("modeBadge");
+    const newChatButton = document.getElementById("newChatButton");
+    const regenerateButton = document.getElementById("regenerateButton");
+    const stopButton = document.getElementById("stopButton");
+    const exportChatButton = document.getElementById("exportChatButton");
+    const chatTitle = document.getElementById("chatTitle");
+    const chatSubtitle = document.getElementById("chatSubtitle");
+    const quickPrompts = Array.from(document.querySelectorAll(".quick-prompt"));
+
+    let currentLessonId = LESSONS[0].id;
+    let completedLessons = [];
+    let sessions = [];
+    let activeSessionId = "";
+    let messages = [];
+    let typingIndicator = null;
+    let currentAbortController = null;
+    let isGenerating = false;
+    let lastUserPrompt = "";
+    const SERVER_CHAT_ENDPOINT = "/api/chat";
+    const SERVER_STREAM_ENDPOINT = "/api/stream";
+
+    function uid() {
+      return "session_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
+    }
+
+    function getDefaultSystemPrompt() {
+      return [
+        "你是一名耐心、循序渐进、非常擅长教 Python 的中文编程老师。",
+        "请像 ChatGPT 一样自然对话，但保持强教学性。",
+        "先解释思路，再给示例；如果学生发代码，先定位问题再给修改建议。",
+        "优先启发式教学，不要直接把完整答案一股脑给完。",
+        "需要代码时使用 ```python 代码块。"
+      ].join("\n");
+    }
+
+    function escapeHtml(value) {
+      return value
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function formatMessageContent(content) {
+      const escaped = escapeHtml(content);
+
+      return escaped
+        .replace(/```python([\s\S]*?)```/g, function (_, code) {
+          return '<pre class="mt-3 overflow-x-auto rounded-2xl bg-stone-950 px-4 py-4 text-sm leading-6 text-stone-50"><code>' + code.trim() + "</code></pre>";
+        })
+        .replace(/`([^`]+)`/g, '<code class="rounded bg-stone-100 px-1.5 py-0.5 text-[0.95em] text-stone-800">$1</code>')
+        .replace(/\n/g, "<br />");
+    }
+
+    function getCurrentLesson() {
+      return LESSONS.find(function (lesson) {
+        return lesson.id === currentLessonId;
+      }) || LESSONS[0];
+    }
+
+    function getLevelLabel() {
+      const labels = {
+        beginner: "初学者",
+        intermediate: "进阶",
+        advanced: "高级"
+      };
+      return labels[studentLevel.value] || "初学者";
+    }
+
+    function saveSettings() {
+      const payload = {
+        studentLevel: studentLevel.value,
+        learningGoal: learningGoal.value.trim(),
+        apiMode: apiMode.value,
+        apiEndpoint: apiEndpoint.value.trim(),
+        apiModel: apiModel.value.trim(),
+        apiKey: apiKey.value.trim(),
+        systemPrompt: systemPrompt.value.trim(),
+        streamEnabled: streamEnabled.checked
+      };
+      localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(payload));
+      settingsStatus.textContent = "设置已保存";
+      settingsStatus.className = "min-h-[20px] text-xs font-medium text-emerald-700";
+      updateModeBadge();
+    }
+
+    function clearSettings() {
+      apiKey.value = "";
+      saveSettings();
+      settingsStatus.textContent = "API Key 已清空，当前使用内置教学引擎";
+      settingsStatus.className = "min-h-[20px] text-xs font-medium text-stone-500";
+    }
+
+    function loadSettings() {
+      const raw = localStorage.getItem(STORAGE_KEYS.settings);
+      if (!raw) return;
+
+      try {
+        const payload = JSON.parse(raw);
+        if (payload.studentLevel) studentLevel.value = payload.studentLevel;
+        if (payload.learningGoal) learningGoal.value = payload.learningGoal;
+        if (payload.apiMode) apiMode.value = payload.apiMode;
+        if (payload.apiEndpoint) apiEndpoint.value = payload.apiEndpoint;
+        if (payload.apiModel) apiModel.value = payload.apiModel;
+        if (payload.apiKey) apiKey.value = payload.apiKey;
+        if (payload.systemPrompt) systemPrompt.value = payload.systemPrompt;
+        if (typeof payload.streamEnabled === "boolean") streamEnabled.checked = payload.streamEnabled;
+      } catch (error) {
+        console.warn("无法解析设置", error);
+      }
+    }
+
+    function saveProgress() {
+      localStorage.setItem(STORAGE_KEYS.progress, JSON.stringify({
+        currentLessonId: currentLessonId,
+        completedLessons: completedLessons
+      }));
+    }
+
+    function loadProgress() {
+      const raw = localStorage.getItem(STORAGE_KEYS.progress);
+      if (!raw) return;
+
+      try {
+        const payload = JSON.parse(raw);
+        if (payload.currentLessonId) currentLessonId = payload.currentLessonId;
+        if (Array.isArray(payload.completedLessons)) completedLessons = payload.completedLessons;
+      } catch (error) {
+        console.warn("无法解析学习进度", error);
+      }
+    }
+
+    function renderLessons() {
+      lessonList.innerHTML = "";
+
+      LESSONS.forEach(function (lesson, index) {
+        const completed = completedLessons.includes(lesson.id);
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.lessonId = lesson.id;
+        button.dataset.active = String(lesson.id === currentLessonId);
+        button.className = "lesson-card w-full rounded-[22px] border border-stone-200 bg-white/75 p-4 text-left transition hover:-translate-y-[1px] hover:border-[color:var(--accent)]";
+        button.innerHTML =
+          '<div class="flex items-start justify-between gap-3">' +
+            '<div>' +
+              '<p class="text-xs font-semibold uppercase tracking-[0.22em] text-stone-400">Chapter ' + String(index + 1).padStart(2, "0") + "</p>" +
+              '<h3 class="mt-2 text-lg font-semibold text-stone-900">' + lesson.title + "</h3>" +
+              '<p class="mt-2 text-sm leading-6 text-stone-600">' + lesson.summary + "</p>" +
+            "</div>" +
+            '<span class="mt-1 inline-flex h-8 min-w-8 items-center justify-center rounded-full ' + (completed ? "bg-emerald-600 text-white" : "bg-stone-100 text-stone-500") + ' text-xs font-semibold">' + (completed ? "已会" : index + 1) + "</span>" +
+          "</div>";
+        button.addEventListener("click", function () {
+          currentLessonId = lesson.id;
+          renderLessons();
+          renderGoals();
+          saveProgress();
+          addAssistantMessage("已切换到《" + lesson.title + "》。你可以直接提问，或者试试这个开场问题：\n\n" + lesson.starter);
+        });
+        lessonList.appendChild(button);
+      });
+
+      progressText.textContent = completedLessons.length + " / " + LESSONS.length;
+      progressBar.style.width = (completedLessons.length / LESSONS.length * 100).toFixed(2) + "%";
+    }
+
+    function renderGoals() {
+      const lesson = getCurrentLesson();
+      goalList.innerHTML = lesson.goals.map(function (goal) {
+        return '<li class="rounded-2xl bg-stone-100/80 px-3 py-2">' + goal + "</li>";
+      }).join("");
+      markLessonButton.textContent = completedLessons.includes(lesson.id) ? "当前章节已标记完成" : "标记当前章节已掌握";
+    }
+
+    function updateModeBadge() {
+      modeBadge.textContent = apiKey.value.trim()
+        ? "当前模式：浏览器直连 AI（仅调试）"
+        : "当前模式：站点代理优先";
+    }
+
+    function createMessageElement(role, content) {
+      const wrapper = document.createElement("div");
+      const isUser = role === "user";
+      wrapper.className = "message-bubble flex " + (isUser ? "justify-end" : "justify-start");
+      wrapper.innerHTML =
+        '<div class="' + (isUser ? "max-w-3xl rounded-[26px] rounded-br-md bg-stone-900 text-white" : "max-w-3xl rounded-[26px] rounded-bl-md border border-stone-200 bg-white/88 text-stone-800") + ' px-5 py-4 shadow-sm">' +
+          '<p class="text-xs font-semibold uppercase tracking-[0.24em] ' + (isUser ? "text-stone-300" : "text-stone-400") + '">' + (isUser ? "你" : "AI 导师") + "</p>" +
+          '<div class="mt-3 text-sm leading-7">' + formatMessageContent(content) + "</div>" +
+        "</div>";
+      return wrapper;
+    }
+
+    function createStreamingMessageElement() {
+      const wrapper = document.createElement("div");
+      wrapper.className = "message-bubble flex justify-start";
+      wrapper.innerHTML =
+        '<div class="max-w-3xl rounded-[26px] rounded-bl-md border border-stone-200 bg-white/88 px-5 py-4 shadow-sm">' +
+          '<p class="text-xs font-semibold uppercase tracking-[0.24em] text-stone-400">AI 导师</p>' +
+          '<div class="mt-3 text-sm leading-7" data-stream-target></div>' +
+        "</div>";
+      return wrapper;
+    }
+
+    function scrollChatToBottom() {
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    function getActiveSession() {
+      return sessions.find(function (session) {
+        return session.id === activeSessionId;
+      }) || null;
+    }
+
+    function syncSessionMessages() {
+      const session = getActiveSession();
+      if (!session) return;
+      session.messages = messages.slice();
+      session.lessonId = currentLessonId;
+      session.updatedAt = new Date().toISOString();
+      if (!session.title || session.title === "新对话") {
+        const firstUserMessage = messages.find(function (message) {
+          return message.role === "user";
+        });
+        if (firstUserMessage) {
+          session.title = firstUserMessage.content.replace(/\s+/g, " ").slice(0, 22) || "新对话";
+        }
+      }
+      saveSessions();
+      renderSessions();
+      updateChatHeader();
+    }
+
+    function addMessage(role, content) {
+      messages.push({ role: role, content: content });
+      chatMessages.appendChild(createMessageElement(role, content));
+      scrollChatToBottom();
+      syncSessionMessages();
+    }
+
+    function addAssistantMessage(content) {
+      addMessage("assistant", content);
+    }
+
+    function addUserMessage(content) {
+      addMessage("user", content);
+    }
+
+    function showTyping() {
+      if (typingIndicator) return;
+      typingIndicator = document.createElement("div");
+      typingIndicator.className = "message-bubble flex justify-start";
+      typingIndicator.innerHTML =
+        '<div class="rounded-[26px] rounded-bl-md border border-stone-200 bg-white/88 px-5 py-4 shadow-sm">' +
+          '<p class="text-xs font-semibold uppercase tracking-[0.24em] text-stone-400">AI 导师</p>' +
+          '<div class="mt-3 flex items-center gap-2">' +
+            '<span class="typing-dot"></span>' +
+            '<span class="typing-dot"></span>' +
+            '<span class="typing-dot"></span>' +
+          "</div>" +
+        "</div>";
+      chatMessages.appendChild(typingIndicator);
+      scrollChatToBottom();
+    }
+
+    function hideTyping() {
+      if (!typingIndicator) return;
+      typingIndicator.remove();
+      typingIndicator = null;
+    }
+
+    function updateChatHeader() {
+      const session = getActiveSession();
+      chatTitle.textContent = session ? session.title : "对话式 Python 学习空间";
+      chatSubtitle.textContent = "当前章节：" + getCurrentLesson().title + " · " + getLevelLabel() + " · " + (apiKey.value.trim() ? "浏览器直连" : "站点代理");
+    }
+
+    function buildSystemPrompt() {
+      const lesson = getCurrentLesson();
+      return [
+        (systemPrompt.value.trim() || getDefaultSystemPrompt()),
+        "当前学生水平：" + getLevelLabel() + "。",
+        "当前章节：" + lesson.title + "。",
+        "学习目标：" + (learningGoal.value.trim() || "掌握 Python 核心编程能力") + "。",
+        "你的回答要求：",
+        "1. 先解释核心概念，再给示例。",
+        "2. 不要直接把完整答案一股脑给完，优先启发式教学。",
+        "3. 如果学生贴了代码，先指出问题、解释原因，再给修改建议。",
+        "4. 尽量给出 1 到 2 个练习题或思考题。",
+        "5. 使用清晰中文，适当保留 Python 术语。",
+        "6. 需要代码时使用 ```python 代码块。"
+      ].join("\n");
+    }
+
+    function detectCodeIssues(code) {
+      const issues = [];
+      if (!code.trim()) return issues;
+
+      if (/for\s+\w+\s+in\s+range\(.+\)\s*\n/.test(code) && !/for\s+\w+\s+in\s+range\(.+\)\s*:\s*(\n|$)/.test(code)) {
+        issues.push("`for` 循环行末缺少冒号 `:`。");
+      }
+      if (/if\s+.+\n/.test(code) && !/if\s+.+:\s*(\n|$)/.test(code)) {
+        issues.push("`if` 条件语句可能缺少冒号 `:`。");
+      }
+      if (/while\s+.+\n/.test(code) && !/while\s+.+:\s*(\n|$)/.test(code)) {
+        issues.push("`while` 循环行末可能缺少冒号 `:`。");
+      }
+      if (code.includes("==") === false && /if\s+\w+\s*=\s*.+:/.test(code)) {
+        issues.push("条件判断里可能把比较写成了赋值，`if` 中通常要用 `==`。");
+      }
+      if (/print\(.+\)\s{4,}\S/.test(code)) {
+        issues.push("某些语句可能缩进不一致，Python 对缩进非常敏感。");
+      }
+      if (/input\(.+\)/.test(code) && !/int\(\s*input\(/.test(code) && /[><=]/.test(code)) {
+        issues.push("你使用了 `input()` 后又进行了比较，可能需要先把输入转成 `int()`。");
+      }
+
+      return issues;
+    }
+
+    function buildLocalTutorReply(userMessage, source) {
+      const lesson = getCurrentLesson();
+      const code = codeDraft.value.trim();
+      const issues = detectCodeIssues(code);
+      const lowerText = userMessage.toLowerCase();
+
+      let topic = "概念理解";
+      if (lowerText.includes("for") || lowerText.includes("while") || lowerText.includes("循环")) topic = "循环结构";
+      if (lowerText.includes("if") || lowerText.includes("条件")) topic = "条件判断";
+      if (lowerText.includes("函数") || lowerText.includes("def") || lowerText.includes("return")) topic = "函数";
+      if (lowerText.includes("列表") || lowerText.includes("字典") || lowerText.includes("list") || lowerText.includes("dict")) topic = "数据结构";
+      if (lowerText.includes("项目")) topic = "项目实战";
+
+      const intro = "我们现在在学习《" + lesson.title + "》，我会按 " + getLevelLabel() + " 的节奏来带你理解。";
+
+      let explanation = "";
+
+      if (source === "code") {
+        explanation = "我先看了你贴的代码。教学上最重要的是先定位问题，再理解为什么会错。";
+        if (issues.length) {
+          explanation += "\n\n你这段代码里我优先注意到这些点：\n" + issues.map(function (item, index) {
+            return (index + 1) + ". " + item;
+          }).join("\n");
+        } else {
+          explanation += "\n\n这段代码没有出现特别明显的初级语法错误，但我们仍然可以继续检查逻辑是否符合你的目标。";
+        }
+        explanation += "\n\n建议你按这个顺序排查：\n1. 先检查每个 `if`、`for`、`while`、`def` 后面有没有冒号。\n2. 再检查缩进是否统一。\n3. 最后确认变量类型是否正确，比如 `input()` 返回的是字符串。";
+        explanation += "\n\n你可以参考这样的修正版结构：\n```python\nfor i in range(5):\n    print(i)\n```";
+      } else if (topic === "循环结构") {
+        explanation = "循环的作用是“把一段代码重复执行”。\n\n`for` 更适合“重复固定次数”或“遍历一个序列”；`while` 更适合“当条件成立时一直重复”。";
+        explanation += "\n\n示例：\n```python\nfor i in range(3):\n    print(\"第\", i, \"次\")\n\ncount = 0\nwhile count < 3:\n    print(count)\n    count += 1\n```";
+      } else if (topic === "条件判断") {
+        explanation = "条件判断就是让程序根据不同情况走不同分支。最常见的结构是 `if`、`elif`、`else`。";
+        explanation += "\n\n示例：\n```python\nscore = 85\n\nif score >= 90:\n    print(\"优秀\")\nelif score >= 60:\n    print(\"及格\")\nelse:\n    print(\"需要继续努力\")\n```";
+      } else if (topic === "函数") {
+        explanation = "函数可以把一段逻辑打包起来，方便重复使用。参数是输入，`return` 是输出。";
+        explanation += "\n\n示例：\n```python\ndef greet(name):\n    return \"你好，\" + name\n\nmessage = greet(\"小明\")\nprint(message)\n```";
+      } else if (topic === "数据结构") {
+        explanation = "如果你要按顺序保存多个值，通常用列表；如果你要用“名字 -> 内容”的方式存数据，通常用字典。";
+        explanation += "\n\n示例：\n```python\nfruits = [\"apple\", \"banana\", \"orange\"]\nstudent = {\"name\": \"Lily\", \"age\": 16}\n\nprint(fruits[0])\nprint(student[\"name\"])\n```";
+      } else if (topic === "项目实战") {
+        explanation = "做 Python 小项目时，最关键的是先拆需求，再逐步实现。";
+        explanation += "\n\n你可以先做一个“命令行记账本”项目：\n1. 录入收入和支出。\n2. 保存到列表。\n3. 统计总余额。\n4. 用函数拆分各个菜单操作。";
+      } else {
+        explanation = "Python 入门最重要的是先建立三个意识：变量在存数据，语句在控制流程，函数在组织逻辑。";
+        explanation += "\n\n例如：\n```python\nname = \"小王\"\nage = 18\nprint(name, age)\n```";
+      }
+
+      const guidedPractice = "\n\n接下来你可以试试这两个练习：\n1. 用你自己的话解释一下“什么时候用 `for`，什么时候用 `while`”或当前概念的适用场景。\n2. 自己写一个 5 到 8 行的小例子，我再继续帮你修改。";
+
+      const closing = "\n\n如果你愿意，我下一步可以继续帮你做三种事之一：讲得更简单、出练习题、逐行改代码。";
+
+      return intro + "\n\n" + explanation + guidedPractice + closing;
+    }
+
+    function getResponseTextFromPayload(data) {
+      if (data.output_text) return data.output_text;
+      if (Array.isArray(data.output)) {
+        return data.output.map(function (item) {
+          if (!item || !Array.isArray(item.content)) return "";
+          return item.content.map(function (part) {
+            return part && (part.text || part.output_text || "");
+          }).join("");
+        }).join("");
+      }
+      return "";
+    }
+
+    async function readStream(response, onDelta) {
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder("utf-8");
+      let buffer = "";
+      let fullText = "";
+
+      while (true) {
+        const result = await reader.read();
+        if (result.done) break;
+        buffer += decoder.decode(result.value, { stream: true });
+
+        while (buffer.includes("\n\n")) {
+          const boundaryIndex = buffer.indexOf("\n\n");
+          const rawEvent = buffer.slice(0, boundaryIndex);
+          buffer = buffer.slice(boundaryIndex + 2);
+
+          const lines = rawEvent.split("\n").filter(function (line) {
+            return line.startsWith("data:");
+          });
+          const dataText = lines.map(function (line) {
+            return line.slice(5).trim();
+          }).join("");
+
+          if (!dataText || dataText === "[DONE]") continue;
+
+          try {
+            const payload = JSON.parse(dataText);
+            let delta = "";
+
+            if (payload.choices && payload.choices[0] && payload.choices[0].delta) {
+              const chunk = payload.choices[0].delta.content;
+              if (typeof chunk === "string") delta = chunk;
+              if (Array.isArray(chunk)) {
+                delta = chunk.map(function (item) {
+                  return item.text || "";
+                }).join("");
+              }
+            }
+
+            if (payload.type === "response.output_text.delta" && typeof payload.delta === "string") {
+              delta = payload.delta;
+            }
+
+            if (delta) {
+              fullText += delta;
+              onDelta(fullText);
+            }
+          } catch (error) {
+            console.warn("解析流式事件失败", error);
+          }
+        }
+      }
+
+      return fullText;
+    }
+
+    async function fetchAIReply(userMessage, onDelta) {
+      const endpoint = apiEndpoint.value.trim();
+      const model = apiModel.value.trim();
+      const key = apiKey.value.trim();
+      const useStreaming = Boolean(streamEnabled.checked && onDelta);
+
+      const contextMessages = messages.slice(-8).map(function (message) {
+        return {
+          role: message.role === "assistant" ? "assistant" : "user",
+          content: message.content
+        };
+      });
+
+      const code = codeDraft.value.trim();
+      const augmentedUserMessage = code
+        ? userMessage + "\n\n学生当前草稿代码：\n```python\n" + code + "\n```"
+        : userMessage;
+
+      const useResponsesApi = apiMode.value === "responses";
+
+      if (!key) {
+        currentAbortController = new AbortController();
+        const proxyPayload = {
+          apiMode: apiMode.value,
+          model: model,
+          systemPrompt: buildSystemPrompt(),
+          messages: contextMessages.concat([
+            { role: "user", content: augmentedUserMessage }
+          ])
+        };
+
+        const proxyResponse = await fetch(useStreaming ? SERVER_STREAM_ENDPOINT : SERVER_CHAT_ENDPOINT, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(proxyPayload),
+          signal: currentAbortController.signal
+        });
+
+        if (!proxyResponse.ok) {
+          throw new Error("站点代理请求失败：" + proxyResponse.status + " " + proxyResponse.statusText);
+        }
+
+        if (useStreaming) {
+          const streamedContent = await readStream(proxyResponse, onDelta);
+          if (streamedContent) return streamedContent;
+        }
+
+        const proxyData = await proxyResponse.json();
+        const proxyContent = useResponsesApi
+          ? getResponseTextFromPayload(proxyData)
+          : proxyData && proxyData.choices && proxyData.choices[0] && proxyData.choices[0].message && proxyData.choices[0].message.content;
+        if (!proxyContent) {
+          throw new Error("站点代理返回内容为空");
+        }
+        return proxyContent;
+      }
+
+      if (!endpoint || !model) {
+        return buildLocalTutorReply(userMessage, "chat");
+      }
+
+      const payload = useResponsesApi
+        ? {
+            model: model,
+            input: [
+              { role: "system", content: buildSystemPrompt() }
+            ].concat(contextMessages).concat([
+              { role: "user", content: augmentedUserMessage }
+            ]),
+            stream: useStreaming
+          }
+        : {
+            model: model,
+            messages: [
+              { role: "system", content: buildSystemPrompt() }
+            ].concat(contextMessages).concat([
+              { role: "user", content: augmentedUserMessage }
+            ]),
+            temperature: 0.7,
+            stream: useStreaming
+          };
+
+      currentAbortController = new AbortController();
+
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + key
+        },
+        body: JSON.stringify(payload),
+        signal: currentAbortController.signal
+      });
+
+      if (!response.ok) {
+        throw new Error("AI 接口请求失败：" + response.status + " " + response.statusText);
+      }
+
+      if (useStreaming) {
+        const contentFromStream = await readStream(response, onDelta);
+        if (contentFromStream) return contentFromStream;
+      }
+
+      const data = await response.json();
+      const content = useResponsesApi
+        ? getResponseTextFromPayload(data)
+        : data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+      if (!content) {
+        throw new Error("AI 接口返回内容为空");
+      }
+      return content;
+    }
+
+    function setGeneratingState(state) {
+      isGenerating = state;
+      stopButton.disabled = !state;
+      sendButton.disabled = state;
+      analyzeCodeButton.disabled = state;
+      regenerateButton.disabled = state;
+    }
+
+    async function handleSendMessage(text, source, options) {
+      const config = options || {};
+      const value = text.trim();
+      if (!value || isGenerating) return;
+
+      lastUserPrompt = value;
+      if (!config.skipUserMessage) {
+        addUserMessage(value);
+      }
+      if (!config.preserveInput) {
+        chatInput.value = "";
+      }
+      setGeneratingState(true);
+
+      try {
+        const shouldStream = apiKey.value.trim() && streamEnabled.checked;
+        let streamingNode = null;
+        let streamingTarget = null;
+
+        if (shouldStream) {
+          streamingNode = createStreamingMessageElement();
+          streamingTarget = streamingNode.querySelector("[data-stream-target]");
+          chatMessages.appendChild(streamingNode);
+          scrollChatToBottom();
+        } else {
+          showTyping();
+        }
+
+        const promptText = source === "code"
+          ? "请分析并教学式讲解这段 Python 代码，指出问题并给出改进建议。"
+          : value;
+
+        const reply = source === "code" && !apiKey.value.trim()
+          ? buildLocalTutorReply(value, "code")
+          : await fetchAIReply(promptText, shouldStream ? function (partialText) {
+              if (streamingTarget) {
+                streamingTarget.innerHTML = formatMessageContent(partialText);
+                scrollChatToBottom();
+              }
+            } : null);
+
+        hideTyping();
+        if (streamingNode) streamingNode.remove();
+        addAssistantMessage(reply);
+      } catch (error) {
+        hideTyping();
+        if (error.name === "AbortError") {
+          addAssistantMessage("这次生成已停止。你可以继续追问，或者点击“重新生成上一条回答”。");
+        } else {
+          addAssistantMessage("真实 AI 接口暂时不可用，我先用内置教学引擎继续带你学习。\n\n" + buildLocalTutorReply(value, source));
+        }
+        console.error(error);
+      } finally {
+        currentAbortController = null;
+        setGeneratingState(false);
+      }
+    }
+
+    function renderMessages() {
+      chatMessages.innerHTML = "";
+      messages.forEach(function (message) {
+        chatMessages.appendChild(createMessageElement(message.role, message.content));
+      });
+      scrollChatToBottom();
+    }
+
+    function saveSessions() {
+      localStorage.setItem(STORAGE_KEYS.sessions, JSON.stringify(sessions));
+      localStorage.setItem(STORAGE_KEYS.activeSessionId, activeSessionId);
+    }
+
+    function loadSessions() {
+      const raw = localStorage.getItem(STORAGE_KEYS.sessions);
+      const savedActiveId = localStorage.getItem(STORAGE_KEYS.activeSessionId);
+      if (raw) {
+        try {
+          sessions = JSON.parse(raw);
+        } catch (error) {
+          console.warn("无法解析会话记录", error);
+          sessions = [];
+        }
+      }
+      if (!Array.isArray(sessions) || !sessions.length) {
+        const freshSession = createSession("Python 学习对话");
+        sessions = [freshSession];
+        activeSessionId = freshSession.id;
+        saveSessions();
+      } else {
+        activeSessionId = savedActiveId && sessions.some(function (session) {
+          return session.id === savedActiveId;
+        }) ? savedActiveId : sessions[0].id;
+      }
+    }
+
+    function createSession(title) {
+      return {
+        id: uid(),
+        title: title || "新对话",
+        lessonId: currentLessonId,
+        messages: [],
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+    }
+
+    function switchSession(sessionId) {
+      const nextSession = sessions.find(function (session) {
+        return session.id === sessionId;
+      });
+      if (!nextSession) return;
+      activeSessionId = sessionId;
+      messages = Array.isArray(nextSession.messages) ? nextSession.messages.slice() : [];
+      currentLessonId = nextSession.lessonId || currentLessonId;
+      renderLessons();
+      renderGoals();
+      renderSessions();
+      renderMessages();
+      updateChatHeader();
+      saveProgress();
+      saveSessions();
+      if (!messages.length) {
+        seedCurrentSession();
+      }
+    }
+
+    function renderSessions() {
+      sessionList.innerHTML = "";
+      const sortedSessions = sessions.slice().sort(function (a, b) {
+        return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+      });
+
+      sortedSessions.forEach(function (session) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "w-full rounded-[22px] border px-4 py-3 text-left transition " + (session.id === activeSessionId ? "border-[color:var(--accent)] bg-orange-50/80" : "border-stone-200 bg-white/75 hover:border-[color:var(--accent)]");
+        button.innerHTML =
+          '<p class="truncate text-sm font-semibold text-stone-900">' + escapeHtml(session.title || "新对话") + "</p>" +
+          '<p class="mt-1 text-xs text-stone-500">' + escapeHtml((session.lessonId ? (LESSONS.find(function (lesson) { return lesson.id === session.lessonId; }) || {}).title : "") || "未选择章节") + " · " + new Date(session.updatedAt).toLocaleString("zh-CN", { hour12: false }) + "</p>";
+        button.addEventListener("click", function () {
+          switchSession(session.id);
+        });
+        sessionList.appendChild(button);
+      });
+    }
+
+    function seedCurrentSession() {
+      messages = [];
+      chatMessages.innerHTML = "";
+      addAssistantMessage("欢迎来到 PyPath AI 教学助手。\n\n现在这个版本更像 ChatGPT：支持连续对话、会话历史、重新生成、导出对话，以及联网流式输出。");
+      addAssistantMessage("当前推荐先从《" + getCurrentLesson().title + "》开始。\n\n开场建议：\n" + getCurrentLesson().starter);
+    }
+
+    function resetChat() {
+      messages = [];
+      const session = getActiveSession();
+      if (session) {
+        session.title = "新对话";
+      }
+      seedCurrentSession();
+      syncSessionMessages();
+    }
+
+    function createNewChat() {
+      const session = createSession("新对话");
+      sessions.unshift(session);
+      activeSessionId = session.id;
+      saveSessions();
+      renderSessions();
+      resetChat();
+    }
+
+    function markCurrentLessonComplete() {
+      if (!completedLessons.includes(currentLessonId)) {
+        completedLessons.push(currentLessonId);
+      }
+      renderLessons();
+      renderGoals();
+      saveProgress();
+      addAssistantMessage("已为你标记《" + getCurrentLesson().title + "》为已掌握。想继续的话，我可以马上带你进入下一章。");
+    }
+
+    sendButton.addEventListener("click", function () {
+      handleSendMessage(chatInput.value, "chat");
+    });
+
+    chatInput.addEventListener("keydown", function (event) {
+      if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+        handleSendMessage(chatInput.value, "chat");
+      }
+    });
+
+    analyzeCodeButton.addEventListener("click", function () {
+      const code = codeDraft.value.trim();
+      if (!code) {
+        addAssistantMessage("先把你的 Python 代码贴到练习草稿区，我再帮你按老师的方式讲解和纠错。");
+        return;
+      }
+      handleSendMessage("请帮我分析这段 Python 代码，并用教学方式讲解。", "code");
+    });
+
+    resetChatButton.addEventListener("click", function () {
+      resetChat();
+    });
+
+    newChatButton.addEventListener("click", function () {
+      createNewChat();
+    });
+
+    regenerateButton.addEventListener("click", function () {
+      const lastUserMessage = messages.slice().reverse().find(function (message) {
+        return message.role === "user";
+      });
+      if (!lastUserMessage || isGenerating) return;
+      const lastAssistantIndex = messages.map(function (message) {
+        return message.role;
+      }).lastIndexOf("assistant");
+      if (lastAssistantIndex !== -1) {
+        messages.splice(lastAssistantIndex, 1);
+        renderMessages();
+        syncSessionMessages();
+      }
+      handleSendMessage(lastUserMessage.content, "chat", { skipUserMessage: true, preserveInput: true });
+    });
+
+    stopButton.addEventListener("click", function () {
+      if (currentAbortController) currentAbortController.abort();
+    });
+
+    exportChatButton.addEventListener("click", function () {
+      const transcript = messages.map(function (message) {
+        return "[" + (message.role === "user" ? "你" : "AI 导师") + "]\n" + message.content;
+      }).join("\n\n");
+      navigator.clipboard.writeText(transcript).then(function () {
+        settingsStatus.textContent = "当前会话已复制到剪贴板";
+        settingsStatus.className = "min-h-[20px] text-xs font-medium text-emerald-700";
+      }).catch(function () {
+        settingsStatus.textContent = "导出失败，请检查浏览器剪贴板权限";
+        settingsStatus.className = "min-h-[20px] text-xs font-medium text-rose-600";
+      });
+    });
+
+    saveSettingsButton.addEventListener("click", function () {
+      saveSettings();
+    });
+
+    clearSettingsButton.addEventListener("click", function () {
+      clearSettings();
+    });
+
+    markLessonButton.addEventListener("click", function () {
+      markCurrentLessonComplete();
+    });
+
+    quickPrompts.forEach(function (button) {
+      button.addEventListener("click", function () {
+        chatInput.value = button.dataset.prompt || "";
+        handleSendMessage(chatInput.value, "chat");
+      });
+    });
+
+    apiMode.addEventListener("change", function () {
+      if (apiMode.value === "responses" && apiEndpoint.value.includes("/chat/completions")) {
+        apiEndpoint.value = "https://api.openai.com/v1/responses";
+      }
+      if (apiMode.value === "chat" && apiEndpoint.value.includes("/responses")) {
+        apiEndpoint.value = "https://api.openai.com/v1/chat/completions";
+      }
+      saveSettings();
+    });
+
+    studentLevel.addEventListener("change", function () {
+      saveSettings();
+      updateChatHeader();
+    });
+
+    learningGoal.addEventListener("change", function () {
+      saveSettings();
+    });
+
+    systemPrompt.addEventListener("change", function () {
+      saveSettings();
+    });
+
+    window.addEventListener("load", function () {
+      loadSettings();
+      loadProgress();
+      if (!systemPrompt.value.trim()) {
+        systemPrompt.value = getDefaultSystemPrompt();
+      }
+      loadSessions();
+      renderLessons();
+      renderGoals();
+      renderSessions();
+      updateModeBadge();
+      switchSession(activeSessionId);
+    });
+  </script>
+</body>
+</html>
